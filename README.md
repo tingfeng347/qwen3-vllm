@@ -115,6 +115,7 @@ PORT=9000
 然后重新启动：
 
 ```bash
+./scripts/stop.sh
 ./scripts/serve.sh
 ```
 
@@ -276,14 +277,26 @@ curl "http://127.0.0.1:${PORT:-8000}/v1/chat/completions" \
 
 ```bash
 mkdir -p logs
-nohup ./scripts/serve.sh > logs/vllm.log 2>&1 &
+nohup ./scripts/serve.sh > logs/vllm.log 2>&1 < /dev/null &
 tail -f logs/vllm.log
+```
+
+默认日志只保留 warning/error，`INFO`、uvicorn access log、请求日志和统计日志都会关闭。相关配置在 `.env`：
+
+```bash
+VLLM_LOGGING_LEVEL=WARNING
+UVICORN_LOG_LEVEL=warning
+TRANSFORMERS_VERBOSITY=warning
+DISABLE_UVICORN_ACCESS_LOG=1
+DISABLE_VLLM_REQUEST_LOG=1
+DISABLE_VLLM_STATS_LOG=1
+STARTUP_SUMMARY=0
 ```
 
 停止服务：
 
 ```bash
-pkill -f "vllm serve"
+./scripts/stop.sh
 ```
 
 ## systemd 示例

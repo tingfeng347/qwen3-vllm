@@ -37,7 +37,17 @@ ENABLE_REASONING="${ENABLE_REASONING:-0}"
 ENABLE_AUTO_TOOL_CHOICE="${ENABLE_AUTO_TOOL_CHOICE:-1}"
 TOOL_CALL_PARSER="${TOOL_CALL_PARSER:-hermes}"
 TOOL_PARSER_PLUGIN="${TOOL_PARSER_PLUGIN:-}"
+VLLM_LOGGING_LEVEL="${VLLM_LOGGING_LEVEL:-WARNING}"
+UVICORN_LOG_LEVEL="${UVICORN_LOG_LEVEL:-warning}"
+TRANSFORMERS_VERBOSITY="${TRANSFORMERS_VERBOSITY:-warning}"
+DISABLE_UVICORN_ACCESS_LOG="${DISABLE_UVICORN_ACCESS_LOG:-1}"
+DISABLE_VLLM_REQUEST_LOG="${DISABLE_VLLM_REQUEST_LOG:-1}"
+DISABLE_VLLM_STATS_LOG="${DISABLE_VLLM_STATS_LOG:-1}"
+STARTUP_SUMMARY="${STARTUP_SUMMARY:-0}"
 ALLOW_REMOTE_MODEL="${ALLOW_REMOTE_MODEL:-0}"
+
+export VLLM_LOGGING_LEVEL
+export TRANSFORMERS_VERBOSITY
 
 if [ ! -x "${ROOT_DIR}/.venv/bin/vllm" ]; then
   echo "Missing .venv/bin/vllm. Run ./scripts/setup.sh first."
@@ -62,7 +72,7 @@ PY
 }
 
 if [ -d "${MODEL_PATH}" ]; then
-  MODEL_DIR="${MODEL_PATH}" "${ROOT_DIR}/scripts/verify_model.sh"
+  MODEL_DIR="${MODEL_PATH}" VERIFY_MODEL_QUIET=1 "${ROOT_DIR}/scripts/verify_model.sh"
 elif [ "${ALLOW_REMOTE_MODEL}" = "1" ] && [ "${MODEL_PATH}" = "${MODEL_ID}" ]; then
   echo "ALLOW_REMOTE_MODEL=1, vLLM may access HF_ENDPOINT during startup."
 else
@@ -122,17 +132,46 @@ if [ "${ENABLE_AUTO_TOOL_CHOICE}" = "1" ]; then
   fi
 fi
 
-echo "Starting vLLM:"
-echo "  GPU_ID=${CUDA_VISIBLE_DEVICES}"
-echo "  MODEL_PATH=${MODEL_PATH}"
-echo "  URL=http://${HOST}:${PORT}/v1"
-echo "  MODEL=${SERVED_MODEL_NAME}"
-echo "  GPU_MEMORY_UTILIZATION=${GPU_MEMORY_UTILIZATION}"
-echo "  CPU_OFFLOAD_GB=${CPU_OFFLOAD_GB}"
-echo "  MAX_MODEL_LEN=${MAX_MODEL_LEN}"
-echo "  ENABLE_AUTO_TOOL_CHOICE=${ENABLE_AUTO_TOOL_CHOICE}"
-echo "  TOOL_CALL_PARSER=${TOOL_CALL_PARSER}"
-echo "  LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
-echo
+if supports_vllm_arg "--uvicorn-log-level"; then
+  ARGS+=(--uvicorn-log-level "${UVICORN_LOG_LEVEL}")
+fi
+
+if [ "${DISABLE_UVICORN_ACCESS_LOG}" = "1" ]; then
+  if supports_vllm_arg "--disable-uvicorn-access-log"; then
+    ARGS+=(--disable-uvicorn-access-log)
+  else
+    echo "Warning: this vLLM version does not support --disable-uvicorn-access-log; uvicorn access logs may still appear."
+  fi
+fi
+
+if [ "${DISABLE_VLLM_REQUEST_LOG}" = "1" ]; then
+  if supports_vllm_arg "--disable-log-requests"; then
+    ARGS+=(--disable-log-requests)
+  fi
+fi
+
+if [ "${DISABLE_VLLM_STATS_LOG}" = "1" ]; then
+  if supports_vllm_arg "--disable-log-stats"; then
+    ARGS+=(--disable-log-stats)
+  fi
+fi
+
+if [ "${STARTUP_SUMMARY}" = "1" ]; then
+  echo "Starting vLLM:"
+  echo "  GPU_ID=${CUDA_VISIBLE_DEVICES}"
+  echo "  MODEL_PATH=${MODEL_PATH}"
+  echo "  URL=http://${HOST}:${PORT}/v1"
+  echo "  MODEL=${SERVED_MODEL_NAME}"
+  echo "  GPU_MEMORY_UTILIZATION=${GPU_MEMORY_UTILIZATION}"
+  echo "  CPU_OFFLOAD_GB=${CPU_OFFLOAD_GB}"
+  echo "  MAX_MODEL_LEN=${MAX_MODEL_LEN}"
+  echo "  ENABLE_AUTO_TOOL_CHOICE=${ENABLE_AUTO_TOOL_CHOICE}"
+  echo "  TOOL_CALL_PARSER=${TOOL_CALL_PARSER}"
+  echo "  VLLM_LOGGING_LEVEL=${VLLM_LOGGING_LEVEL}"
+  echo "  UVICORN_LOG_LEVEL=${UVICORN_LOG_LEVEL}"
+  echo "  TRANSFORMERS_VERBOSITY=${TRANSFORMERS_VERBOSITY}"
+  echo "  LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
+  echo
+fi
 
 exec "${ROOT_DIR}/.venv/bin/vllm" "${ARGS[@]}"

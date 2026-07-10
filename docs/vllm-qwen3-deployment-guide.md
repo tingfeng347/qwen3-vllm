@@ -36,6 +36,13 @@ ENFORCE_EAGER=1
 ENABLE_REASONING=0
 ENABLE_AUTO_TOOL_CHOICE=1
 TOOL_CALL_PARSER=hermes
+VLLM_LOGGING_LEVEL=WARNING
+UVICORN_LOG_LEVEL=warning
+TRANSFORMERS_VERBOSITY=warning
+DISABLE_UVICORN_ACCESS_LOG=1
+DISABLE_VLLM_REQUEST_LOG=1
+DISABLE_VLLM_STATS_LOG=1
+STARTUP_SUMMARY=0
 ALLOW_REMOTE_MODEL=0
 ```
 
@@ -366,7 +373,7 @@ TOOL_CALL_PARSER=hermes
 然后重启服务：
 
 ```bash
-pkill -f "vllm serve" || true
+./scripts/stop.sh
 ./scripts/serve.sh
 ```
 
@@ -489,14 +496,26 @@ tokenizer all_special_tokens_extended: True
 
 ```bash
 mkdir -p logs
-nohup ./scripts/serve.sh > logs/vllm.log 2>&1 &
+nohup ./scripts/serve.sh > logs/vllm.log 2>&1 < /dev/null &
 tail -f logs/vllm.log
+```
+
+默认 `logs/vllm.log` 只保留 warning/error，不打印 INFO、请求日志、访问日志和统计日志：
+
+```bash
+VLLM_LOGGING_LEVEL=WARNING
+UVICORN_LOG_LEVEL=warning
+TRANSFORMERS_VERBOSITY=warning
+DISABLE_UVICORN_ACCESS_LOG=1
+DISABLE_VLLM_REQUEST_LOG=1
+DISABLE_VLLM_STATS_LOG=1
+STARTUP_SUMMARY=0
 ```
 
 停止：
 
 ```bash
-pkill -f "vllm serve"
+./scripts/stop.sh
 ```
 
 ## vLLM OpenAI 兼容接口使用

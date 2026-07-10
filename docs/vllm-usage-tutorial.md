@@ -41,7 +41,8 @@ qwen3-vllm/
 │   ├── check_status.sh
 │   ├── check_gpu.sh
 │   ├── cuda_env.sh
-│   └── serve.sh
+│   ├── serve.sh
+│   └── stop.sh
 ├── src/
 │   └── client_test.py
 └── templates/
@@ -145,6 +146,15 @@ ENABLE_REASONING=0
 ENABLE_AUTO_TOOL_CHOICE=1
 TOOL_CALL_PARSER=hermes
 TOOL_PARSER_PLUGIN=
+
+# 日志配置，nohup 日志默认只保留 warning/error
+VLLM_LOGGING_LEVEL=WARNING
+UVICORN_LOG_LEVEL=warning
+TRANSFORMERS_VERBOSITY=warning
+DISABLE_UVICORN_ACCESS_LOG=1
+DISABLE_VLLM_REQUEST_LOG=1
+DISABLE_VLLM_STATS_LOG=1
+STARTUP_SUMMARY=0
 
 # 无科学上网服务器建议关闭
 ALLOW_REMOTE_MODEL=0
@@ -308,8 +318,36 @@ HF_MAX_WORKERS=1
 
 ```bash
 mkdir -p logs
-nohup ./scripts/serve.sh > logs/vllm.log 2>&1 &
+nohup ./scripts/serve.sh > logs/vllm.log 2>&1 < /dev/null &
 tail -f logs/vllm.log
+```
+
+默认 `logs/vllm.log` 只保留 warning/error。项目通过以下配置关闭常见 INFO 日志：
+
+```bash
+VLLM_LOGGING_LEVEL=WARNING
+UVICORN_LOG_LEVEL=warning
+TRANSFORMERS_VERBOSITY=warning
+DISABLE_UVICORN_ACCESS_LOG=1
+DISABLE_VLLM_REQUEST_LOG=1
+DISABLE_VLLM_STATS_LOG=1
+STARTUP_SUMMARY=0
+```
+
+含义：
+
+- `VLLM_LOGGING_LEVEL=WARNING`：vLLM Python 日志只输出 warning 及以上。
+- `UVICORN_LOG_LEVEL=warning`：uvicorn 只输出 warning 及以上。
+- `TRANSFORMERS_VERBOSITY=warning`：transformers 只输出 warning 及以上。
+- `DISABLE_UVICORN_ACCESS_LOG=1`：关闭 HTTP access log。
+- `DISABLE_VLLM_REQUEST_LOG=1`：关闭 vLLM 请求日志。
+- `DISABLE_VLLM_STATS_LOG=1`：关闭周期性统计日志。
+- `STARTUP_SUMMARY=0`：关闭 `serve.sh` 自己打印的启动摘要。
+
+停止服务：
+
+```bash
+./scripts/stop.sh
 ```
 
 确认服务监听：
@@ -916,7 +954,7 @@ TOOL_CALL_PARSER=hermes
 然后重启：
 
 ```bash
-pkill -f "vllm serve" || true
+./scripts/stop.sh
 ./scripts/serve.sh
 ```
 
@@ -966,7 +1004,7 @@ ss -lntp | grep 20000
 处理：
 
 ```bash
-pkill -f "vllm serve"
+./scripts/stop.sh
 ```
 
 或者修改 `.env`：
@@ -982,7 +1020,7 @@ PORT=20001
 ```bash
 cd ~/code/qwen3-vllm
 ./scripts/check_status.sh
-nohup ./scripts/serve.sh > logs/vllm.log 2>&1 &
+nohup ./scripts/serve.sh > logs/vllm.log 2>&1 < /dev/null &
 tail -f logs/vllm.log
 ```
 
@@ -1011,8 +1049,14 @@ UV_VENV_CLEAR=1 ./scripts/setup.sh
 
 ```bash
 mkdir -p logs
-nohup ./scripts/serve.sh > logs/vllm.log 2>&1 &
+nohup ./scripts/serve.sh > logs/vllm.log 2>&1 < /dev/null &
 tail -f logs/vllm.log
+```
+
+停止：
+
+```bash
+./scripts/stop.sh
 ```
 
 测试推理：

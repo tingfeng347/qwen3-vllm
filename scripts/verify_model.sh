@@ -12,6 +12,7 @@ if [ -f .env ]; then
 fi
 
 MODEL_DIR="${MODEL_DIR:-${ROOT_DIR}/models/Qwen3-1.7B}"
+VERIFY_MODEL_QUIET="${VERIFY_MODEL_QUIET:-0}"
 
 if [ ! -d "${MODEL_DIR}" ]; then
   echo "Model directory not found: ${MODEL_DIR}"
@@ -23,12 +24,13 @@ if [ ! -x "${python_bin}" ]; then
   python_bin="python3"
 fi
 
-"${python_bin}" - "${MODEL_DIR}" <<'PY'
+"${python_bin}" - "${MODEL_DIR}" "${VERIFY_MODEL_QUIET}" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 model_dir = Path(sys.argv[1])
+quiet = sys.argv[2] == "1"
 required = [
     "config.json",
     "tokenizer_config.json",
@@ -78,8 +80,9 @@ if missing:
     print("Run ./scripts/download_model.sh again after confirming HF_ENDPOINT is reachable.", file=sys.stderr)
     sys.exit(1)
 
-print(f"Model looks complete: {model_dir}")
-if weight_files:
+if not quiet:
+    print(f"Model looks complete: {model_dir}")
+if weight_files and not quiet:
     if expected_total_size is not None:
         print(f"Total weight size: {actual_total_size} bytes")
     print("Weights:")
