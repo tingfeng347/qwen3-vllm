@@ -41,6 +41,12 @@ if [ ! -x "${ROOT_DIR}/.venv/bin/vllm" ]; then
   exit 1
 fi
 
+VLLM_HELP="$("${ROOT_DIR}/.venv/bin/vllm" serve --help 2>&1 || true)"
+
+supports_vllm_arg() {
+  grep -q -- "$1" <<<"${VLLM_HELP}"
+}
+
 if [ -d "${MODEL_PATH}" ]; then
   MODEL_DIR="${MODEL_PATH}" "${ROOT_DIR}/scripts/verify_model.sh"
 elif [ "${ALLOW_REMOTE_MODEL}" = "1" ] && [ "${MODEL_PATH}" = "${MODEL_ID}" ]; then
@@ -62,16 +68,29 @@ ARGS=(
   --dtype "${DTYPE}"
   --max-model-len "${MAX_MODEL_LEN}"
   --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION}"
-  --cpu-offload-gb "${CPU_OFFLOAD_GB}"
   --trust-remote-code
 )
 
+if supports_vllm_arg "--cpu-offload-gb"; then
+  ARGS+=(--cpu-offload-gb "${CPU_OFFLOAD_GB}")
+elif [ "${CPU_OFFLOAD_GB}" != "0" ]; then
+  echo "Warning: this vLLM version does not support --cpu-offload-gb; ignoring CPU_OFFLOAD_GB=${CPU_OFFLOAD_GB}."
+fi
+
 if [ "${ENFORCE_EAGER}" = "1" ]; then
-  ARGS+=(--enforce-eager)
+  if supports_vllm_arg "--enforce-eager"; then
+    ARGS+=(--enforce-eager)
+  else
+    echo "Warning: this vLLM version does not support --enforce-eager; ignoring ENFORCE_EAGER=1."
+  fi
 fi
 
 if [ "${ENABLE_REASONING}" = "1" ]; then
-  ARGS+=(--reasoning-parser qwen3)
+  if supports_vllm_arg "--reasoning-parser"; then
+    ARGS+=(--reasoning-parser qwen3)
+  else
+    echo "Warning: this vLLM version does not support --reasoning-parser; set ENABLE_REASONING=0 or upgrade vLLM."
+  fi
 fi
 
 echo "Starting vLLM:"

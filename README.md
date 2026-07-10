@@ -43,6 +43,7 @@ PYTHON_VERSION=3.12
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
 UV_PYTHON_DOWNLOADS=never
 TORCH_BACKEND=cu124
+VLLM_VERSION=0.8.5
 ```
 
 也可以换成其他国内镜像：
@@ -65,14 +66,13 @@ UV_DEFAULT_INDEX=https://mirrors.cloud.tencent.com/pypi/simple/
 CUDA driver version is insufficient for CUDA runtime version
 ```
 
-说明 `.venv` 里的 PyTorch/vLLM CUDA runtime 比服务器 NVIDIA 驱动支持的 CUDA 版本更新。国内服务器常见 CUDA 12.4 环境建议使用：
+说明 `.venv` 里的 PyTorch/vLLM CUDA runtime 比服务器 NVIDIA 驱动支持的 CUDA 版本更新。`vllm 0.24.x` 会拉 CUDA 13 组件，不适合这台 CUDA 12.x 服务器。建议使用：
 
 ```bash
-TORCH_BACKEND=cu124
-UV_VENV_CLEAR=1 ./scripts/setup.sh
+UV_VENV_CLEAR=1 TORCH_BACKEND=cu124 VLLM_VERSION=0.8.5 ./scripts/setup.sh
 ```
 
-`UV_VENV_CLEAR=1` 会重建虚拟环境，避免旧的 `torch+cu130` 继续残留。
+`UV_VENV_CLEAR=1` 会重建虚拟环境，避免旧的 `torch+cu129/cu130` 和 `vllm 0.24.x` 继续残留。
 
 ## 2. 配置显卡和端口
 

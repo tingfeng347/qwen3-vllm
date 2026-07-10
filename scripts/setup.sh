@@ -14,6 +14,7 @@ fi
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 UV_DEFAULT_INDEX="${UV_DEFAULT_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}"
 TORCH_BACKEND="${TORCH_BACKEND:-cu124}"
+VLLM_VERSION="${VLLM_VERSION:-0.8.5}"
 UV_PYTHON_DOWNLOADS="${UV_PYTHON_DOWNLOADS:-never}"
 UV_VENV_CLEAR="${UV_VENV_CLEAR:-0}"
 
@@ -37,6 +38,7 @@ step "Using uv: $(uv --version)"
 step "Using Python version selector: ${PYTHON_VERSION}"
 step "Using uv default package index: ${UV_DEFAULT_INDEX}"
 step "Using torch backend: ${TORCH_BACKEND}"
+step "Using vLLM version: ${VLLM_VERSION}"
 step "Using uv Python downloads mode: ${UV_PYTHON_DOWNLOADS}"
 
 if ! uv python find "${PYTHON_VERSION}" >/dev/null 2>&1; then
@@ -66,22 +68,29 @@ step "Installing project dependencies"
 uv pip install -e .
 
 step "Installing vLLM. This can take a while because PyTorch/CUDA wheels are large."
-uv pip install vllm --torch-backend="${TORCH_BACKEND}"
+uv pip install "vllm==${VLLM_VERSION}" --torch-backend="${TORCH_BACKEND}"
 
 step "Installed runtime versions"
 "${ROOT_DIR}/.venv/bin/python" - <<'PY'
+import sys
+
 try:
     import torch
     print(f"torch: {torch.__version__}")
     print(f"torch CUDA runtime: {torch.version.cuda}")
+    if str(torch.version.cuda).startswith("13"):
+        print("ERROR: torch CUDA runtime is 13.x, which is not suitable for this CUDA 12.x server setup.")
+        sys.exit(1)
 except Exception as exc:
     print(f"torch check failed: {exc}")
+    sys.exit(1)
 
 try:
     import vllm
     print(f"vllm: {getattr(vllm, '__version__', 'unknown')}")
 except Exception as exc:
     print(f"vllm check failed: {exc}")
+    sys.exit(1)
 PY
 
 echo
