@@ -26,6 +26,19 @@ try:
     print(f"torch CUDA runtime: {torch.version.cuda}")
 except Exception as exc:
     print(f"torch: FAILED ({exc})")
+
+try:
+    import transformers
+    print(f"transformers: {transformers.__version__}")
+except Exception as exc:
+    print(f"transformers: FAILED ({exc})")
+
+try:
+    from transformers import AutoTokenizer
+    tokenizer = AutoTokenizer.from_pretrained("models/Qwen3-1.7B", trust_remote_code=True)
+    print(f"tokenizer all_special_tokens_extended: {hasattr(tokenizer, 'all_special_tokens_extended')}")
+except Exception as exc:
+    print(f"tokenizer check: FAILED ({exc})")
 PY
 else
   echo "python: MISSING .venv/bin/python"

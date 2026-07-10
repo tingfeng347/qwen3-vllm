@@ -44,6 +44,7 @@ UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
 UV_PYTHON_DOWNLOADS=never
 TORCH_BACKEND=cu124
 VLLM_VERSION=0.8.5
+TRANSFORMERS_VERSION=4.51.3
 ```
 
 也可以换成其他国内镜像：
@@ -73,6 +74,13 @@ UV_VENV_CLEAR=1 TORCH_BACKEND=cu124 VLLM_VERSION=0.8.5 ./scripts/setup.sh
 ```
 
 `UV_VENV_CLEAR=1` 会重建虚拟环境，避免旧的 `torch+cu129/cu130` 和 `vllm 0.24.x` 继续残留。
+
+如果启动时报 `Qwen2Tokenizer has no attribute all_special_tokens_extended`，说明 transformers 版本太新。使用：
+
+```bash
+TRANSFORMERS_VERSION=4.51.3
+UV_VENV_CLEAR=1 TORCH_BACKEND=cu124 VLLM_VERSION=0.8.5 ./scripts/setup.sh
+```
 
 ## 2. 配置显卡和端口
 
