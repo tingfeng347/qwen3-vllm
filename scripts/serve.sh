@@ -34,6 +34,9 @@ GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.90}"
 CPU_OFFLOAD_GB="${CPU_OFFLOAD_GB:-0}"
 ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
 ENABLE_REASONING="${ENABLE_REASONING:-0}"
+ENABLE_AUTO_TOOL_CHOICE="${ENABLE_AUTO_TOOL_CHOICE:-1}"
+TOOL_CALL_PARSER="${TOOL_CALL_PARSER:-hermes}"
+TOOL_PARSER_PLUGIN="${TOOL_PARSER_PLUGIN:-}"
 ALLOW_REMOTE_MODEL="${ALLOW_REMOTE_MODEL:-0}"
 
 if [ ! -x "${ROOT_DIR}/.venv/bin/vllm" ]; then
@@ -104,6 +107,21 @@ if [ "${ENABLE_REASONING}" = "1" ]; then
   fi
 fi
 
+if [ "${ENABLE_AUTO_TOOL_CHOICE}" = "1" ]; then
+  if supports_vllm_arg "--enable-auto-tool-choice" && supports_vllm_arg "--tool-call-parser"; then
+    ARGS+=(--enable-auto-tool-choice --tool-call-parser "${TOOL_CALL_PARSER}")
+    if [ -n "${TOOL_PARSER_PLUGIN}" ]; then
+      if supports_vllm_arg "--tool-parser-plugin"; then
+        ARGS+=(--tool-parser-plugin "${TOOL_PARSER_PLUGIN}")
+      else
+        echo "Warning: this vLLM version does not support --tool-parser-plugin; ignoring TOOL_PARSER_PLUGIN=${TOOL_PARSER_PLUGIN}."
+      fi
+    fi
+  else
+    echo "Warning: this vLLM version does not support auto tool choice; requests with tool_choice=auto will fail."
+  fi
+fi
+
 echo "Starting vLLM:"
 echo "  GPU_ID=${CUDA_VISIBLE_DEVICES}"
 echo "  MODEL_PATH=${MODEL_PATH}"
@@ -112,6 +130,8 @@ echo "  MODEL=${SERVED_MODEL_NAME}"
 echo "  GPU_MEMORY_UTILIZATION=${GPU_MEMORY_UTILIZATION}"
 echo "  CPU_OFFLOAD_GB=${CPU_OFFLOAD_GB}"
 echo "  MAX_MODEL_LEN=${MAX_MODEL_LEN}"
+echo "  ENABLE_AUTO_TOOL_CHOICE=${ENABLE_AUTO_TOOL_CHOICE}"
+echo "  TOOL_CALL_PARSER=${TOOL_CALL_PARSER}"
 echo "  LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
 echo
 

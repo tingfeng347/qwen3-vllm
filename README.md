@@ -1,5 +1,12 @@
 # Qwen3 vLLM uv 服务器部署项目
 
+详细教程和问题记录见：
+
+```text
+docs/vllm-usage-tutorial.md
+docs/vllm-qwen3-deployment-guide.md
+```
+
 
 ## 服务器要求
 
@@ -184,6 +191,10 @@ model-00002-of-00002.safetensors
 
 `serve.sh` 会在启动前检查本地模型是否完整。默认禁止 vLLM 在启动时回退到远程 Hugging Face 下载，这样无科学上网服务器不会在启动阶段隐式访问外网。
 
+部署层面不关闭 Qwen3 思考模式，`serve.sh` 不会默认传 `--chat-template-kwargs '{"enable_thinking": false}'`，也不会默认使用 `templates/qwen3_no_think.jinja`。如果某个客户端需要关闭思考，请在客户端请求或 prompt 层处理。
+
+项目内保留 `templates/qwen3_no_think.jinja` 只是作为备用模板，不会被默认启用。
+
 不要直接运行 `.venv/bin/vllm serve ...`。脚本会自动把 `.venv` 中 pip 安装的 CUDA runtime 路径加入 `LD_LIBRARY_PATH`，否则可能报：
 
 ```text
@@ -209,16 +220,29 @@ http://服务器IP:${PORT}/v1
 qwen3-1.7b
 ```
 
-Qwen3 默认开启 reasoning parser：
+当前默认关闭 Qwen3 reasoning parser：
+
+```bash
+ENABLE_REASONING=0
+```
+
+如果你升级到支持 `qwen3` reasoning parser 的 vLLM，并且客户端需要 `reasoning_content`，再改成：
 
 ```bash
 ENABLE_REASONING=1
 ```
 
-如果客户端不需要 `reasoning_content`，可以在 `.env` 中改成：
+如果客户端使用 OpenAI tools 并传 `tool_choice: "auto"`，服务端必须开启自动工具选择：
 
 ```bash
-ENABLE_REASONING=0
+ENABLE_AUTO_TOOL_CHOICE=1
+TOOL_CALL_PARSER=hermes
+```
+
+否则会报：
+
+```text
+Bad Request "auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set
 ```
 
 ## 5. 测试接口
