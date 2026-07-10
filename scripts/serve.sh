@@ -33,7 +33,7 @@ MAX_MODEL_LEN="${MAX_MODEL_LEN:-32768}"
 GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.90}"
 CPU_OFFLOAD_GB="${CPU_OFFLOAD_GB:-0}"
 ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
-ENABLE_REASONING="${ENABLE_REASONING:-1}"
+ENABLE_REASONING="${ENABLE_REASONING:-0}"
 ALLOW_REMOTE_MODEL="${ALLOW_REMOTE_MODEL:-0}"
 
 if [ ! -x "${ROOT_DIR}/.venv/bin/vllm" ]; then
@@ -45,6 +45,17 @@ VLLM_HELP="$("${ROOT_DIR}/.venv/bin/vllm" serve --help 2>&1 || true)"
 
 supports_vllm_arg() {
   grep -q -- "$1" <<<"${VLLM_HELP}"
+}
+
+supports_qwen3_reasoning_parser() {
+  "${ROOT_DIR}/.venv/bin/python" - <<'PY'
+from packaging.version import Version
+import sys
+import vllm
+
+version = Version(getattr(vllm, "__version__", "0"))
+sys.exit(0 if version >= Version("0.9.0") else 1)
+PY
 }
 
 if [ -d "${MODEL_PATH}" ]; then
@@ -86,10 +97,10 @@ if [ "${ENFORCE_EAGER}" = "1" ]; then
 fi
 
 if [ "${ENABLE_REASONING}" = "1" ]; then
-  if supports_vllm_arg "--reasoning-parser"; then
+  if supports_vllm_arg "--reasoning-parser" && supports_qwen3_reasoning_parser; then
     ARGS+=(--reasoning-parser qwen3)
   else
-    echo "Warning: this vLLM version does not support --reasoning-parser; set ENABLE_REASONING=0 or upgrade vLLM."
+    echo "Warning: this vLLM version does not support --reasoning-parser qwen3; skipping reasoning parser."
   fi
 fi
 
