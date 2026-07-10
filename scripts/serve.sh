@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT_DIR}"
+
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/cuda_env.sh"
+prepend_ld_library_path
+
+export CUDA_VISIBLE_DEVICES="${GPU_ID:-0}"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+export HF_HOME="${HF_HOME:-${ROOT_DIR}/.cache/huggingface}"
+export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
+export HF_HUB_ENABLE_HF_TRANSFER="${HF_HUB_ENABLE_HF_TRANSFER:-0}"
+
+MODEL_ID="${MODEL_ID:-Qwen/Qwen3-1.7B}"
+MODEL_DIR="${MODEL_DIR:-${ROOT_DIR}/models/Qwen3-1.7B}"
+MODEL_PATH="${MODEL_PATH:-${MODEL_DIR}}"
+SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-qwen3-1.7b}"
+HOST="${HOST:-0.0.0.0}"
+PORT="${PORT:-8000}"
+API_KEY="${API_KEY:-local-qwen3}"
+DTYPE="${DTYPE:-auto}"
+MAX_MODEL_LEN="${MAX_MODEL_LEN:-32768}"
+GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.90}"
+CPU_OFFLOAD_GB="${CPU_OFFLOAD_GB:-0}"
+ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
+ENABLE_REASONING="${ENABLE_REASONING:-1}"
+ALLOW_REMOTE_MODEL="${ALLOW_REMOTE_MODEL:-0}"
+
+if [ ! -x "${ROOT_DIR}/.venv/bin/vllm" ]; then
+  echo "Missing .venv/bin/vllm. Run ./scripts/setup.sh first."
+  exit 1
+fi
+
+if [ -d "${MODEL_PATH}" ]; then
+  MODEL_DIR="${MODEL_PATH}" "${ROOT_DIR}/scripts/verify_model.sh"
+elif [ "${ALLOW_REMOTE_MODEL}" = "1" ] && [ "${MODEL_PATH}" = "${MODEL_ID}" ]; then
+  echo "ALLOW_REMOTE_MODEL=1, vLLM may access HF_ENDPOINT during startup."
+else
+  echo "Local model directory not found: ${MODEL_PATH}"
+  echo "Run ./scripts/download_model.sh first."
+  echo "Remote model fallback is disabled for servers without direct overseas access."
+  echo "If you intentionally want vLLM to download at startup, set ALLOW_REMOTE_MODEL=1 and MODEL_PATH=${MODEL_ID}."
+  exit 1
+fi
+
+ARGS=(
+  serve "${MODEL_PATH}"
+  --served-model-name "${SERVED_MODEL_NAME}"
+  --host "${HOST}"
+  --port "${PORT}"
+  --api-key "${API_KEY}"
+  --dtype "${DTYPE}"
+  --max-model-len "${MAX_MODEL_LEN}"
+  --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION}"
+  --cpu-offload-gb "${CPU_OFFLOAD_GB}"
+  --trust-remote-code
+)
+
+if [ "${ENFORCE_EAGER}" = "1" ]; then
+  ARGS+=(--enforce-eager)
+fi
+
+if [ "${ENABLE_REASONING}" = "1" ]; then
+  ARGS+=(--reasoning-parser qwen3)
+fi
+
+echo "Starting vLLM:"
+echo "  GPU_ID=${CUDA_VISIBLE_DEVICES}"
+echo "  MODEL_PATH=${MODEL_PATH}"
+echo "  URL=http://${HOST}:${PORT}/v1"
+echo "  MODEL=${SERVED_MODEL_NAME}"
+echo "  GPU_MEMORY_UTILIZATION=${GPU_MEMORY_UTILIZATION}"
+echo "  CPU_OFFLOAD_GB=${CPU_OFFLOAD_GB}"
+echo "  MAX_MODEL_LEN=${MAX_MODEL_LEN}"
+echo "  LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
+echo
+
+exec "${ROOT_DIR}/.venv/bin/vllm" "${ARGS[@]}"

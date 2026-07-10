@@ -1,0 +1,24 @@
+[project]
+name = "qwen3-vllm-uv"
+version = "0.1.0"
+description = "Deploy Qwen/Qwen3-1.7B with vLLM using uv on an NVIDIA GPU server."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface-hub>=0.33.0",
+    "modelscope>=1.29.0",
+    "openai>=1.90.0",
+    "requests>=2.32.0",
+]
+
+[project.optional-dependencies]
+server = [
+    "vllm>=0.9.0",
+]
+
+[tool.uv]
+python-downloads = "never"
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
