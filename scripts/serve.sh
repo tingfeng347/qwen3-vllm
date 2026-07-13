@@ -31,6 +31,7 @@ API_KEY="${API_KEY:-local-qwen3}"
 DTYPE="${DTYPE:-auto}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-32768}"
 GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.90}"
+MAX_NUM_SEQS="${MAX_NUM_SEQS:-4}"
 CPU_OFFLOAD_GB="${CPU_OFFLOAD_GB:-0}"
 ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
 ENABLE_REASONING="${ENABLE_REASONING:-0}"
@@ -90,6 +91,7 @@ ARGS=(
   --port "${PORT}"
   --api-key "${API_KEY}"
   --dtype "${DTYPE}"
+  --max-num-seqs "${MAX_NUM_SEQS}"
   --max-model-len "${MAX_MODEL_LEN}"
   --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION}"
   --trust-remote-code
@@ -171,6 +173,7 @@ if [ "${STARTUP_SUMMARY}" = "1" ]; then
   echo "  UVICORN_LOG_LEVEL=${UVICORN_LOG_LEVEL}"
   echo "  TRANSFORMERS_VERBOSITY=${TRANSFORMERS_VERBOSITY}"
   echo "  LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
+  echo "  MAX_NUM_SEQS=${MAX_NUM_SEQS}"
   echo
 fi
 
